@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Licenças ADGEO</title>
+<!-- Página de gestão das licenças do plugin (12/10/2026). Publicada no GitHub Pages
+     (https://dagobertoadgeo-beep.github.io/licencas-adgeo/) e também abre direto do disco (duplo clique).
+     Só quem está na tabela "admins" do projeto Supabase adgeo-licencas enxerga os dados
+     (RLS); a chave abaixo é a PÚBLICA do projeto, feita para ficar em páginas. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+  :root {
+    --azul: #1E4FA0; --azul-claro: #E8EEF8; --verde: #2E8B57; --laranja: #D9822B; --vermelho: #C0392B;
+    --cinza: #6B7280; --borda: #D9DDE3; --fundo: #F5F6F8; --texto: #1F2937; --branco: #fff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: var(--fundo); color: var(--texto); font-size: 14px; }
+  header { background: var(--azul); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 16px; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; flex: 1; }
+  header .quem { font-size: 13px; opacity: .85; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 60px; }
+  .card { background: var(--branco); border: 1px solid var(--borda); border-radius: 8px; padding: 18px; margin-bottom: 18px; }
+  .card h2 { font-size: 15px; margin: 0 0 14px; color: var(--azul); text-transform: uppercase; letter-spacing: .04em; }
+  label { display: block; font-size: 12px; color: var(--cinza); margin-bottom: 4px; }
+  input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 6px; font: inherit; background: #fff; }
+  input:focus, select:focus { outline: 2px solid var(--azul-claro); border-color: var(--azul); }
+  .grade { display: grid; grid-template-columns: 2fr 2fr 1.1fr 2fr auto; gap: 12px; align-items: end; }
+  button { font: inherit; border-radius: 6px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--borda); background: #fff; color: var(--texto); white-space: nowrap; }
+  button:hover { background: var(--azul-claro); }
+  button.primario { background: var(--azul); color: #fff; border-color: var(--azul); }
+  button.primario:hover { background: #173f80; }
+  button.perigo { color: var(--vermelho); }
+  button.pequeno { padding: 4px 9px; font-size: 12px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .codigo { font-family: Consolas, monospace; font-size: 14px; font-weight: 600; letter-spacing: .03em; }
+  .novo-codigo { margin-top: 16px; padding: 14px; background: var(--azul-claro); border-radius: 8px; display: none; }
+  .novo-codigo .codigo { font-size: 22px; color: var(--azul); }
+  .novo-codigo textarea { width: 100%; margin-top: 10px; font: 13px "Segoe UI", Arial; padding: 8px; border: 1px solid var(--borda); border-radius: 6px; resize: vertical; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--borda); vertical-align: top; }
+  th { font-size: 12px; color: var(--cinza); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  tr:hover td { background: #FAFBFC; }
+  .selo { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .s-livre { background: #EEF2F7; color: var(--cinza); }
+  .s-ativa { background: #E6F4EC; color: var(--verde); }
+  .s-vencida { background: #FCEFE3; color: var(--laranja); }
+  .s-revogada { background: #FBEAEA; color: var(--vermelho); }
+  .sub { color: var(--cinza); font-size: 12px; }
+  .acoes { display: flex; gap: 6px; flex-wrap: wrap; }
+  .barra { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+  .barra input { max-width: 320px; }
+  .aviso { padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; display: none; }
+  .aviso.ok { background: #E6F4EC; color: var(--verde); display: block; }
+  .aviso.erro { background: #FBEAEA; color: var(--vermelho); display: block; }
+  #login { max-width: 380px; margin: 60px auto; }
+  #login input { margin-bottom: 12px; }
+  .linha-botoes { display: flex; gap: 8px; }
+  .eventos { font-size: 12px; color: var(--cinza); margin-top: 6px; }
+  @media (max-width: 900px) { .grade { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Licenças ADGEO</h1>
+  <span class="quem" id="quem"></span>
+  <button class="pequeno" id="btnSair" style="display:none">Sair</button>
+</header>
+
+<main>
+  <div id="aviso" class="aviso"></div>
+
+  <!-- Entrar -->
+  <section class="card" id="login" style="display:none">
+    <h2>Entrar</h2>
+    <label for="email">E-mail</label>
+    <input id="email" type="email" autocomplete="username">
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password">
+    <div class="linha-botoes">
+      <button class="primario" id="btnEntrar">Entrar</button>
+    </div>
+  </section>
+
+  <div id="app" style="display:none">
+    <!-- Nova licença -->
+    <section class="card">
+      <h2>Nova licença</h2>
+      <div class="grade">
+        <div><label for="nCliente">Cliente / escritório</label><input id="nCliente" placeholder="Ex.: Engenharia Silva"></div>
+        <div><label for="nEmail">E-mail do cliente</label><input id="nEmail" type="email" placeholder="contato@cliente.com.br"></div>
+        <div><label for="nVenc">Vence em</label><input id="nVenc" type="date"></div>
+        <div><label for="nObs">Observação (só para você)</label><input id="nObs" placeholder="Ex.: pago via PIX 10/10"></div>
+        <div><button class="primario" id="btnCriar">Gerar código</button></div>
+      </div>
+      <div class="novo-codigo" id="novoCodigo">
+        <div class="sub">Código gerado — mande para o cliente:</div>
+        <div class="codigo" id="codigoGerado"></div>
+        <textarea id="mensagemCliente" rows="6" readonly></textarea>
+        <div class="linha-botoes" style="margin-top:8px">
+          <button id="btnCopiarCodigo">Copiar código</button>
+          <button id="btnCopiarMensagem">Copiar mensagem</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lista -->
+    <section class="card">
+      <h2>Licenças emitidas</h2>
+      <div class="barra">
+        <input id="filtro" placeholder="Buscar por cliente, e-mail ou código…">
+        <span class="sub" id="contagem"></span>
+      </div>
+      <table>
+        <thead><tr><th>Código</th><th>Cliente</th><th>Licença</th><th>Vence</th><th>Situação</th><th>Ações</th></tr></thead>
+        <tbody id="linhas"></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+
+<script>
+const sb = supabase.createClient(
+  "https://dtzgfdnsfynxsdgreixh.supabase.co",
+  "sb_publishable_HExnXjY4ZJ1rSc9agYfXMQ_soO1FOmb");
+
+const $ = (id) => document.getElementById(id);
+let licencas = [];
+let eventos = {};
+
+function avisar(texto, tipo = "ok") {
+  const a = $("aviso");
+  a.textContent = texto;
+  a.className = "aviso " + tipo;
+  clearTimeout(avisar.t);
+  avisar.t = setTimeout(() => (a.className = "aviso"), 6000);
+}
+
+const dataBr = (iso) => iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—";
+const hoje = () => new Date().toISOString().slice(0, 10);
+const umAno = (base) => { const d = base ? new Date(base + "T12:00:00") : new Date(); d.setFullYear(d.getFullYear() + 1); return d.toISOString().slice(0, 10); };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function situacao(l) {
+  if (l.revogada) return ["Cancelada", "s-revogada"];
+  if (l.vencimento < hoje()) return ["Vencida", "s-vencida"];
+  if (l.maquina_id) return ["Ativada", "s-ativa"];
+  return ["Aguardando ativação", "s-livre"];
+}
+
+async function sessao() {
+  const { data } = await sb.auth.getSession();
+  const logado = !!data.session;
+  $("login").style.display = logado ? "none" : "block";
+  $("app").style.display = logado ? "block" : "none";
+  $("btnSair").style.display = logado ? "inline-block" : "none";
+  $("quem").textContent = logado ? data.session.user.email : "";
+  if (logado) await carregar();
+}
+
+async function carregar() {
+  const { data, error } = await sb.from("licencas").select("*").order("criada_em", { ascending: false });
+  if (error) return avisar("Não consegui ler as licenças: " + error.message, "erro");
+  licencas = data;
+  if (data.length === 0 && !(await ehAdmin()))
+    avisar("Você entrou, mas este e-mail não está liberado como administrador.", "erro");
+  const ev = await sb.from("licenca_eventos").select("*").order("quando", { ascending: false }).limit(500);
+  eventos = {};
+  for (const e of ev.data ?? []) (eventos[e.licenca_id] ??= []).push(e);
+  desenhar();
+}
+
+async function ehAdmin() {
+  const { data } = await sb.from("admins").select("email");
+  return (data ?? []).length > 0;
+}
+
+const NOMES_EVENTO = { ativada: "ativou", outra_maquina: "tentou em OUTRO PC", revogada: "tentou (cancelada)", vencida: "tentou (vencida)" };
+
+function desenhar() {
+  const f = $("filtro").value.trim().toLowerCase();
+  const lista = licencas.filter((l) => !f || [l.cliente, l.email, l.codigo, l.observacao].join(" ").toLowerCase().includes(f));
+  $("contagem").textContent = `${lista.length} de ${licencas.length}`;
+  $("linhas").innerHTML = lista.map((l) => {
+    const [txt, cls] = situacao(l);
+    const ev = (eventos[l.id] ?? []).slice(0, 3)
+      .map((e) => `${dataBr(e.quando)} ${new Date(e.quando).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} — ${NOMES_EVENTO[e.resultado] ?? e.resultado} (${esc(e.maquina_id)})`).join("<br>");
+    return `<tr>
+      <td><span class="codigo">${esc(l.codigo)}</span><br><button class="pequeno" data-a="copiar" data-id="${l.id}">Copiar</button></td>
+      <td>${esc(l.cliente)}<div class="sub">${esc(l.email)}</div>${l.observacao ? `<div class="sub">${esc(l.observacao)}</div>` : ""}</td>
+      <td>${esc(l.modulo)}</td>
+      <td>${dataBr(l.vencimento)}</td>
+      <td><span class="selo ${cls}">${txt}</span>
+        ${l.maquina_id ? `<div class="sub">PC ${esc(l.maquina_id)}<br>desde ${dataBr(l.ativada_em)}</div>` : ""}
+        ${ev ? `<div class="eventos">${ev}</div>` : ""}</td>
+      <td><div class="acoes">
+        <button class="pequeno" data-a="editar" data-id="${l.id}" title="Corrigir cliente, e-mail ou observação.">Editar</button>
+        <button class="pequeno" data-a="renovar" data-id="${l.id}" title="Soma 1 ano ao vencimento. O cliente clica Ativar de novo com o mesmo código.">+1 ano</button>
+        <button class="pequeno" data-a="data" data-id="${l.id}">Mudar data</button>
+        ${l.maquina_id ? `<button class="pequeno" data-a="liberar" data-id="${l.id}" title="O cliente poderá ativar este código em outro computador.">Liberar troca de PC</button>` : ""}
+        ${l.revogada
+          ? `<button class="pequeno" data-a="reativar" data-id="${l.id}">Reativar</button>`
+          : `<button class="pequeno perigo" data-a="revogar" data-id="${l.id}">Cancelar</button>`}
+      </div></td></tr>`;
+  }).join("") || `<tr><td colspan="6" class="sub">Nenhuma licença ainda.</td></tr>`;
+}
+
+async function atualizar(id, campos, msg) {
+  const { error } = await sb.from("licencas").update(campos).eq("id", id);
+  if (error) return avisar("Não salvou: " + error.message, "erro");
+  avisar(msg);
+  await carregar();
+}
+
+$("linhas").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-a]");
+  if (!b) return;
+  const l = licencas.find((x) => x.id === b.dataset.id);
+  switch (b.dataset.a) {
+    case "copiar":
+      await navigator.clipboard.writeText(l.codigo); avisar("Código copiado."); break;
+    case "editar": {
+      const cliente = prompt("Cliente / escritório:", l.cliente);
+      if (cliente === null) break;
+      const email = prompt("E-mail do cliente:", l.email);
+      if (email === null) break;
+      const obs = prompt("Observação (só para você):", l.observacao ?? "");
+      if (obs === null) break;
+      if (!cliente.trim() || !email.trim()) { avisar("Cliente e e-mail não podem ficar em branco.", "erro"); break; }
+      await atualizar(l.id, { cliente: cliente.trim(), email: email.trim().toLowerCase(), observacao: obs.trim() },
+        l.maquina_id
+          ? "Salvo. Para o nome/e-mail novos aparecerem no plugin, o cliente clica Ativar de novo com o mesmo código."
+          : "Salvo.");
+      break;
+    }
+    case "renovar": {
+      const base = l.vencimento > hoje() ? l.vencimento : hoje();
+      const nova = umAno(base);
+      if (confirm(`Renovar ${l.cliente} até ${dataBr(nova)}?\n\nDepois o cliente abre o plugin e clica Ativar com o mesmo código.`))
+        await atualizar(l.id, { vencimento: nova }, `Renovado até ${dataBr(nova)}. Avise o cliente para ativar de novo.`);
+      break;
+    }
+    case "data": {
+      const r = prompt("Nova data de vencimento (dd/mm/aaaa):", dataBr(l.vencimento));
+      if (!r) break;
+      const m = r.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (!m) { avisar("Data no formato dd/mm/aaaa.", "erro"); break; }
+      await atualizar(l.id, { vencimento: `${m[3]}-${m[2]}-${m[1]}` }, "Vencimento alterado. O cliente precisa ativar de novo para receber a data nova.");
+      break;
+    }
+    case "liberar":
+      if (confirm(`Liberar troca de PC para ${l.cliente}?\n\nO código poderá ser ativado em outro computador. O PC antigo continua funcionando até o vencimento (a conferência é só na ativação).`))
+        await atualizar(l.id, { maquina_id: null, ativada_em: null }, "Liberado: o cliente já pode ativar no computador novo.");
+      break;
+    case "revogar":
+      if (confirm(`Cancelar o código de ${l.cliente}?\n\nNinguém mais consegue ativar com ele. Quem JÁ ativou continua até o vencimento (a conferência é só na ativação).`))
+        await atualizar(l.id, { revogada: true }, "Código cancelado.");
+      break;
+    case "reativar":
+      await atualizar(l.id, { revogada: false }, "Código reativado."); break;
+  }
+});
+
+function mensagemPara(l) {
+  return `Olá! Segue o seu código de ativação do plugin ADGEO (Infraestrutura + Memorial):
+
+${l.codigo}
+
+No Civil 3D, clique em "Sobre" na faixa ADGEO (ou digite ADGEO_SOBRE), cole o código no campo "Código de ativação" e clique em Ativar. Precisa de internet só nesse momento.
+O código fica vinculado a este computador. Válido até ${dataBr(l.vencimento)}.`;
+}
+
+$("btnCriar").addEventListener("click", async () => {
+  const novo = {
+    cliente: $("nCliente").value.trim(),
+    email: $("nEmail").value.trim().toLowerCase(),
+    modulo: "Completo",   // licença única: Infra + Memorial
+    vencimento: $("nVenc").value,
+    observacao: $("nObs").value.trim(),
+  };
+  if (!novo.cliente || !novo.email || !novo.vencimento) return avisar("Preencha cliente, e-mail e vencimento.", "erro");
+  $("btnCriar").disabled = true;
+  const { data, error } = await sb.from("licencas").insert(novo).select().single();
+  $("btnCriar").disabled = false;
+  if (error) return avisar("Não gerou: " + error.message, "erro");
+  $("codigoGerado").textContent = data.codigo;
+  $("mensagemCliente").value = mensagemPara(data);
+  $("novoCodigo").style.display = "block";
+  ["nCliente", "nEmail", "nObs"].forEach((id) => ($(id).value = ""));
+  avisar("Código gerado.");
+  await carregar();
+});
+
+$("btnCopiarCodigo").addEventListener("click", async () => { await navigator.clipboard.writeText($("codigoGerado").textContent); avisar("Código copiado."); });
+$("btnCopiarMensagem").addEventListener("click", async () => { await navigator.clipboard.writeText($("mensagemCliente").value); avisar("Mensagem copiada."); });
+$("filtro").addEventListener("input", desenhar);
+
+$("btnEntrar").addEventListener("click", async () => {
+  const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("senha").value });
+  if (error) return avisar(error.message === "Email not confirmed" ? "Confirme o e-mail antes de entrar (veja a caixa de entrada)." : "Não entrou: e-mail ou senha incorretos.", "erro");
+  $("senha").value = "";
+  await sessao();
+});
+$("senha").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnEntrar").click(); });
+$("btnSair").addEventListener("click", async () => { await sb.auth.signOut(); await sessao(); });
+
+$("nVenc").value = umAno();
+sessao();
+</script>
+</body>
+</html>
