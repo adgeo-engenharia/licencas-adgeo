@@ -1,0 +1,55 @@
+name: Manter servidor de licenças ativo
+
+# O Supabase (plano grátis) PAUSA o projeto "adgeo-licencas" depois de ~7 dias sem uso,
+# e com ele pausado nenhum cliente consegue ativar um código no plugin.
+# Este workflow chama a função "ativar" (GET, só devolve a chave pública) duas vezes por
+# semana, o que conta como atividade. Se o servidor não responder ou a chave pública
+# mudar, o workflow FALHA e o GitHub avisa por e-mail.
+
+on:
+  schedule:
+    - cron: "0 12 * * 1,4"   # segunda e quinta, 12:00 UTC (09:00 em Brasília)
+  workflow_dispatch: {}
+
+permissions:
+  contents: write   # só para o passo "manter este workflow vivo", abaixo
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chamar a função ativar (GET)
+        env:
+          URL: https://dtzgfdnsfynxsdgreixh.supabase.co/functions/v1/ativar
+          # Chave pública do servidor embutida no plugin (ChavePublicaAdgeo.Servidor).
+          ESPERADA: "4Obaw95wJw7ZlKsDQWlqdOhpvR9J5uMpNZ54sKnRyW8=|siVFFEnFhmEzDwRa5gGBlovAQeMWynxVzpwpR3SDExs="
+        run: |
+          set -euo pipefail
+          for tentativa in 1 2 3 4 5; do
+            resposta=$(curl -sS --max-time 30 "$URL" || true)
+            if echo "$resposta" | grep -q "chavePublica"; then break; fi
+            echo "Tentativa $tentativa sem resposta válida (projeto pode estar subindo). Aguardando..."
+            sleep 60
+          done
+          echo "$resposta"
+          echo "$resposta" | grep -q "chavePublica" || { echo "::error::Servidor de licenças não respondeu."; exit 1; }
+          echo "$resposta" | grep -qF "$ESPERADA" || { echo "::error::A chave pública do servidor MUDOU. Confira o plugin (ChavePublicaAdgeo.Servidor)."; exit 1; }
+
+      # O GitHub desliga workflows agendados de repositório público sem nenhum commit por 60 dias.
+      # Se o último commit tem mais de 45 dias, faz um commit vazio para manter este ping rodando.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Manter este workflow vivo
+        run: |
+          set -euo pipefail
+          ultimo=$(git log -1 --format=%ct)
+          agora=$(date +%s)
+          dias=$(( (agora - ultimo) / 86400 ))
+          echo "Último commit há $dias dia(s)."
+          if [ "$dias" -ge 45 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "Mantém o ping do servidor de licenças ativo (sem alterações)"
+            git push
+          fi
